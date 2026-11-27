@@ -63,15 +63,16 @@ func main() {
 		filepath.Join(os.Getenv("HOME"), "Library/Fonts/HackNerdFontMono-Regular.ttf"),
 		"/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
 	}, ","), "comma-separated font files, tried in order for each character")
+	review := flag.String("review", "", "comma-separated Species names: instead of the README's pictures, write review.png, each Species in Fine, Coarse and monochrome, to check before it ships")
 	flag.Parse()
 	lipgloss.SetColorProfile(termenv.TrueColor)
-	if err := run(*out, strings.Split(*fonts, ",")); err != nil {
+	if err := run(*out, strings.Split(*fonts, ","), *review); err != nil {
 		fmt.Fprintln(os.Stderr, "shots:", err)
 		os.Exit(1)
 	}
 }
 
-func run(out string, fontFiles []string) error {
+func run(out string, fontFiles []string, review string) error {
 	faces, err := loadFaces(fontFiles)
 	if err != nil {
 		return err
@@ -85,6 +86,17 @@ func run(out string, fontFiles []string) error {
 		func() error { return p.species(filepath.Join(out, "species.png")) },
 		func() error { return p.moods(filepath.Join(out, "moods.png")) },
 		func() error { return p.picker(filepath.Join(out, "picker.png")) },
+	}
+	if review != "" {
+		var sps []fish.Species
+		for _, name := range strings.Split(review, ",") {
+			sp, ok := fish.SpeciesNamed(strings.TrimSpace(name))
+			if !ok {
+				return fmt.Errorf("no Species called %q", name)
+			}
+			sps = append(sps, sp)
+		}
+		steps = []func() error{func() error { return p.review(filepath.Join(out, "review.png"), sps) }}
 	}
 	for _, s := range steps {
 		if err := s(); err != nil {
@@ -118,9 +130,12 @@ type session struct {
 
 // launch opens the app on dir at the clock's time, as in Ghostty, so the Fish
 // is drawn in Fine Detail: the README pictures show it at its finest.
-func launch(dir string, c *clock, seed uint64) *session {
+func launch(dir string, c *clock, seed uint64) *session { return launchIn(dir, c, seed, false) }
+
+// launchIn is launch, drawing without colour if mono is set.
+func launchIn(dir string, c *clock, seed uint64, mono bool) *session {
 	m := app.New(app.Deps{
-		Clock: c, Rand: rand.New(rand.NewPCG(seed, 2)), DataDir: dir,
+		Clock: c, Rand: rand.New(rand.NewPCG(seed, 2)), DataDir: dir, Monochrome: mono,
 		Getenv: func(k string) string {
 			if k == "TERM_PROGRAM" {
 				return "ghostty"
@@ -135,6 +150,11 @@ func launch(dir string, c *clock, seed uint64) *session {
 // closes the Tank and opens it again after leaving the Fish unfed for long
 // enough that its Hunger is hunger.
 func newFish(sp fish.Species, hunger float64, seed uint64, width, height int) (*session, error) {
+	return newFishIn(sp, hunger, seed, width, height, false)
+}
+
+// newFishIn is newFish, drawing without colour if mono is set.
+func newFishIn(sp fish.Species, hunger float64, seed uint64, width, height int, mono bool) (*session, error) {
 	dir, err := os.MkdirTemp("", "shellfish-shots-")
 	if err != nil {
 		return nil, err
@@ -152,7 +172,7 @@ func newFish(sp fish.Species, hunger float64, seed uint64, width, height int) (*
 	s.send(tea.KeyMsg{Type: tea.KeyEnter})
 	s.close()
 	c.now = c.now.Add(time.Duration(hunger / fish.HungerPerDay * float64(fish.Day)))
-	s = launch(dir, c, seed)
+	s = launchIn(dir, c, seed, mono)
 	s.resize(width, height)
 	s.advance(app.GreetingDuration + time.Second) // past the welcome-back greeting
 	return s, nil
@@ -353,14 +373,13 @@ func (p *painter) cell(img *image.RGBA, x0, y0 int, c cell) {
 	if c.faint {
 		fg = blend(fg, background, 0.5)
 	}
-	if mask, ok := blocks(c.r); ok {
-		// 2×3 pixels, bit 1 top-left, 2 top-right, 4 middle-left and so on.
-		for bit := range 6 {
+	if mask, rows, ok := blocks(c.r); ok {
+		for bit := range 2 * rows {
 			if mask&(1<<bit) == 0 {
 				continue
 			}
 			px, py := bit%2, bit/2
-			sub := image.Rect(x0+px*cellW/2, y0+py*cellH/3, x0+(px+1)*cellW/2, y0+(py+1)*cellH/3)
+			sub := image.Rect(x0+px*cellW/2, y0+py*cellH/rows, x0+(px+1)*cellW/2, y0+(py+1)*cellH/rows)
 			draw.Draw(img, sub, image.NewUniform(fg), image.Point{}, draw.Src)
 		}
 		return
@@ -371,15 +390,17 @@ func (p *painter) cell(img *image.RGBA, x0, y0 int, c cell) {
 	p.glyph(img, box, c.r, fg)
 }
 
-// blocks is the 2×3 pixel mask a sextant or half or full block fills.
-func blocks(r rune) (int, bool) {
+// blocks is which pixels of a cell a block character fills, as a mask over
+// rows of 2 pixels, bit 1 top-left, 2 top-right, 4 the next row's left and so
+// on: a sextant or ▌▐█ in 3 rows, or a quadrant in 2.
+func blocks(r rune) (mask, rows int, ok bool) {
 	switch {
 	case r == '▌':
-		return 21, true
+		return 21, 3, true
 	case r == '▐':
-		return 42, true
+		return 42, 3, true
 	case r == '█':
-		return 63, true
+		return 63, 3, true
 	case r >= 0x1FB00 && r <= 0x1FB3B:
 		m := int(r-0x1FB00) + 1
 		if m >= 21 {
@@ -388,10 +409,16 @@ func blocks(r rune) (int, bool) {
 		if m >= 42 {
 			m++
 		}
-		return m, true
+		return m, 3, true
 	}
-	return 0, false
+	if m := strings.IndexRune(quadrants, r); m > 0 {
+		return len([]rune(quadrants[:m])), 2, true
+	}
+	return 0, 0, false
 }
+
+// quadrants is the character for each 2×2 mask, by mask.
+const quadrants = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"
 
 // glyph draws r in the first font that has it, without anti-aliasing.
 func (p *painter) glyph(img *image.RGBA, box image.Rectangle, r rune, fg color.RGBA) {
@@ -555,7 +582,7 @@ func fishCell(g grid) (col, row int, ok bool) {
 	var xs, ys []int
 	for y, r := range g {
 		for x, c := range r {
-			if _, isBlock := blocks(c.r); isBlock {
+			if _, _, isBlock := blocks(c.r); isBlock {
 				xs, ys = append(xs, x), append(ys, y)
 			}
 		}
@@ -623,6 +650,32 @@ func (p *painter) species(path string) error {
 		s.close()
 		g = g[:len(g)-1] // without the status line
 		tiles = append(tiles, append(g, p.label(sp.Title(), tileW)...))
+	}
+	return writePNG(path, p.draw(stack(tiles, 3)))
+}
+
+// review shows each of sps in Fine, Coarse and monochrome, in a row of
+// small Tanks: what a new Species must read clearly in before it ships.
+func (p *painter) review(path string, sps []fish.Species) error {
+	var tiles []grid
+	for _, sp := range sps {
+		for _, look := range []struct {
+			name         string
+			coarse, mono bool
+		}{{"Fine", false, false}, {"Coarse", true, false}, {"monochrome", false, true}} {
+			s, err := newFishIn(sp, 0, 5, tileW, tileH, look.mono)
+			if err != nil {
+				return err
+			}
+			if look.coarse {
+				s.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
+			}
+			s.advance(2 * time.Second)
+			g := s.screen()
+			s.close()
+			g = g[:len(g)-1] // without the status line
+			tiles = append(tiles, append(g, p.label(sp.Title()+", "+look.name, tileW)...))
+		}
 	}
 	return writePNG(path, p.draw(stack(tiles, 3)))
 }

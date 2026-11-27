@@ -1,6 +1,6 @@
 package fish
 
-// Species is what kind of fish the Fish is. It decides how the Fish looks
+// Species is what kind of sea creature the Fish is. It decides how the Fish looks
 // and its size, never how it swims, eats or gets hungry (ADR 0002).
 type Species int
 
@@ -18,6 +18,11 @@ const (
 	Guppy
 	NeonTetra
 	Anglerfish
+	Jellyfish
+	Seahorse
+	Shark
+	Lionfish
+	Swordfish
 )
 
 // AllSpecies are every Species, in the order the picker shows them: the
@@ -57,9 +62,13 @@ func SpeciesNamed(name string) (Species, bool) {
 // wide and H half-rows tall, facing right, with its eye and mouth.
 type Art struct {
 	W, H float64
-	// TailRoot is the x where the tail joins the body. The tail swings more
-	// the further behind it.
+	// TailRoot is the x where the tail joins the body. The tail swings up
+	// and down more the further behind it. When Hangs is set, the tail hangs
+	// below the body instead, like tentacles or a seahorse's curled tail:
+	// TailRoot is then the y where it joins the body, and it swings side to
+	// side more the further below it.
 	TailRoot float64
+	Hangs    bool
 	Layers   []Layer
 	Eye      Eye
 	// MouthX and MouthY are the mouth, where the Fish eats.
@@ -91,6 +100,11 @@ var species = []struct {
 	Guppy:      {name: "guppy", title: "Guppy", art: guppy()},
 	NeonTetra:  {name: "neon tetra", title: "Neon tetra", art: neonTetra()},
 	Anglerfish: {name: "anglerfish", title: "Anglerfish", art: anglerfish()},
+	Jellyfish:  {name: "jellyfish", title: "Jellyfish", art: jellyfish()},
+	Seahorse:   {name: "seahorse", title: "Seahorse", art: seahorse()},
+	Shark:      {name: "shark", title: "Shark", art: shark()},
+	Lionfish:   {name: "lionfish", title: "Lionfish", art: lionfish()},
+	Swordfish:  {name: "swordfish", title: "Swordfish", art: swordfish()},
 }
 
 // clownfish is orange with three white bands edged in black.
@@ -294,5 +308,104 @@ func anglerfish() Art {
 		},
 		Eye:    Eye{X: 12.3, Y: 3.2, R: 1, White: "#C9C2D6", Iris: "#111111", Lid: "#6B5A8A"},
 		MouthX: 15, MouthY: 5.4,
+	}
+}
+
+// jellyfish is a pastel pink bell with a darker rim, a cartoon eye, frilly
+// arms under its middle and lilac tentacles trailing below. It eats at the
+// front of its rim.
+func jellyfish() Art {
+	const pk, rim, hi, li, ink = "#FF9ECF", "#E0609F", "#FFD6EC", "#C9A2FF", "#3A1F4A"
+	bell := Both(Ellipse(6, 5.6, 5.6, 5.4), Rect(0, 0, 12, 6.4))
+	tentacle := func(x float64) Shape {
+		return Polygon(x-0.45, 6, x+0.45, 6, x+0.6, 8, x+0.2, 9.9, x-0.6, 9.9, x-0.3, 8)
+	}
+	return Art{W: 12, H: 10, TailRoot: 6, Hangs: true,
+		Layers: []Layer{
+			TailFill(li, Either(tentacle(1.9), tentacle(4.1), tentacle(7.9), tentacle(10))),
+			TailFill(pk, Polygon(4.9, 6, 7.1, 6, 6.8, 8.8, 5.2, 8.8)),
+			Fill(rim, bell),
+			Fill(pk, Both(bell, Rect(0, 0, 12, 5.2))),
+			Fill(hi, Ellipse(3.6, 2.2, 1.6, 1)),
+		},
+		Eye:    Eye{X: 8.3, Y: 3.1, R: 1.15, White: "#FFFFFF", Iris: ink, Lid: "#F48CC4"},
+		MouthX: 11, MouthY: 6,
+	}
+}
+
+// seahorse is golden and upright, its snout ahead and angled down, with
+// ridges across its body, a pale fin on its back and its tail curled below.
+func seahorse() Art {
+	const g, gd, bl, fin, ink = "#FFC23D", "#E8A22E", "#FFE08A", "#FFF1C2", "#3A2508"
+	body := Ellipse(4, 5.2, 2.1, 2)
+	curl := Minus(Circle(1.9, 6.6, 1.35), Circle(2.1, 6.4, 0.55))
+	return Art{W: 8, H: 8, TailRoot: 6.4, Hangs: true,
+		Layers: []Layer{
+			TailFill(g, Either(Polygon(3, 6.4, 4.6, 6.4, 3.4, 7.8, 2.4, 7.6), curl)),
+			Fill(fin, Polygon(2.2, 4.2, 1, 3.9, 1, 5.7, 2.2, 5.6)),
+			Fill(g, body),
+			Fill(bl, Both(body, Ellipse(5.3, 5.4, 1.1, 1.8))),
+			Fill(gd, Both(body, Either(Rect(0, 4.6, 8, 4.9), Rect(0, 5.9, 8, 6.2)))),
+			Fill(g, Polygon(4, 0.8, 4.5, 0, 5.2, 0.6)),
+			Fill(g, Polygon(6, 2.8, 7.9, 3.8, 7.9, 4.9, 6, 4.2)),
+			Fill(g, Circle(4.8, 2.4, 1.9)),
+		},
+		Eye:    Eye{X: 5.4, Y: 2.2, R: 1, White: "#FFFFFF", Iris: ink, Lid: "#E8A93A"},
+		MouthX: 7.6, MouthY: 4.4,
+	}
+}
+
+// shark is a friendly baby shark: grey-blue, white underneath, no teeth.
+func shark() Art {
+	const gy, gd, wt, ink = "#6F8FAF", "#4C6A88", "#E9EEF3", "#1E2A38"
+	body := Ellipse(10.5, 4.6, 8, 2.6)
+	return Art{W: 19, H: 8, TailRoot: 3.4,
+		Layers: []Layer{
+			TailFill(gd, Polygon(3.6, 4.4, 0.2, 0.6, 1.4, 4.4, 0.4, 7.6)),
+			Fill(gd, Polygon(8, 2.4, 10.4, 0, 12, 2.2)),
+			Fill(gy, body),
+			Fill(wt, Both(body, Ellipse(11.5, 6.8, 7.4, 1.9))),
+			Fill(gd, Polygon(10.2, 6, 8.6, 7.9, 11.8, 6.4)),
+			Fill(gd, Both(body, Either(Rect(13.2, 3.8, 13.45, 5.6), Rect(13.9, 3.8, 14.15, 5.6)))),
+		},
+		Eye:    Eye{X: 15.6, Y: 3.7, R: 0.95, White: "#FFFFFF", Iris: ink, Lid: "#5A7B9C"},
+		MouthX: 18.2, MouthY: 5,
+	}
+}
+
+// lionfish is striped red and white, with fanned spiny fins.
+func lionfish() Art {
+	const rd, wt, pk, dk, ink = "#D7263D", "#FFF3EB", "#F7A1A8", "#8E1B2B", "#2A0808"
+	body := Ellipse(9.6, 5, 5.4, 2.6)
+	stripes := Either(Rect(5.2, 0, 5.9, 10), Rect(7, 0, 7.8, 10), Rect(9, 0, 9.8, 10), Rect(11, 0, 11.8, 10), Rect(13, 0, 13.5, 10))
+	return Art{W: 15, H: 10, TailRoot: 4.4,
+		Layers: []Layer{
+			TailFill(rd, Polygon(4.6, 5, 0.4, 2.4, 1.6, 5, 0.4, 7.6)),
+			Fill(rd, Polygon(6, 3.2, 6.4, 0.2, 7.3, 2.8, 8.2, 0, 9.1, 2.6, 10.1, 0.2, 11, 2.6, 12, 0.6, 12.8, 3)),
+			Fill(pk, Polygon(10.4, 6.2, 6.6, 9.9, 8.2, 9.9, 9.4, 8.4, 10.4, 9.9, 12.2, 7)),
+			Fill(wt, body),
+			Fill(rd, Both(body, stripes)),
+			Fill(dk, Both(body, Rect(5, 7, 15, 10))),
+		},
+		Eye:    Eye{X: 13.2, Y: 4.2, R: 1, White: "#FFFFFF", Iris: ink, Lid: "#E0405A"},
+		MouthX: 14.6, MouthY: 6,
+	}
+}
+
+// swordfish is navy above and silver below, with a tall fin and a bill
+// over its mouth.
+func swordfish() Art {
+	const nv, dk, sv, ink = "#24406E", "#18294A", "#C7D3E0", "#0B1222"
+	body := Ellipse(8.6, 4.4, 6.6, 2.4)
+	return Art{W: 18, H: 8, TailRoot: 3,
+		Layers: []Layer{
+			TailFill(dk, Polygon(3.2, 4.4, 0.2, 0.6, 1.3, 4.4, 0.2, 8)),
+			Fill(dk, Polygon(6.4, 2.4, 8.2, 0, 9.8, 0.2, 10.4, 2.2)),
+			Fill(dk, Polygon(14, 3.3, 18, 3.7, 18, 4.1, 14, 4.5)),
+			Fill(nv, body),
+			Fill(sv, Both(body, Ellipse(9.2, 6.1, 6.2, 1.7))),
+		},
+		Eye:    Eye{X: 12.8, Y: 3.6, R: 0.95, White: "#FFFFFF", Iris: ink, Lid: "#33568F"},
+		MouthX: 16.2, MouthY: 4.9,
 	}
 }

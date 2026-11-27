@@ -43,7 +43,7 @@ func drawFish(g grid, look Look, f tank.Fish) {
 						x = art.W - x
 					}
 					y := (float64(r) + (float64(j)+0.5)/float64(pixelRows)) * 2
-					col := sample(layers, x, y, swish, art.TailRoot)
+					col := sample(layers, x, y, swish, art)
 					if mono && col != "" {
 						col = on
 					}
@@ -100,16 +100,21 @@ func faceLayers(art fish.Art, f tank.Fish, mood fish.Mood) []fish.Layer {
 	return ls
 }
 
-// sample is the colour at x, y ("" for clear), with the tail swung by swish
-// half-rows at its tip.
-func sample(ls []fish.Layer, x, y, swish, root float64) string {
+// sample is the colour at x, y ("" for clear) of the Fish drawn as art,
+// with its tail swung by swish at its tip: in half-rows up and down for a
+// tail behind it, or in cells side to side for one that hangs below it.
+func sample(ls []fish.Layer, x, y, swish float64, art fish.Art) string {
+	root := art.TailRoot
 	for i := len(ls) - 1; i >= 0; i-- {
 		l := ls[i]
-		sy := y
-		if l.Tail && x < root {
+		sx, sy := x, y
+		switch {
+		case l.Tail && art.Hangs && y > root:
+			sx = x + swish*(y-root)/(art.H-root)
+		case l.Tail && !art.Hangs && x < root:
 			sy = y + swish*(root-x)/root
 		}
-		if l.Shape(x, sy) {
+		if l.Shape(sx, sy) {
 			return l.Colour
 		}
 	}
