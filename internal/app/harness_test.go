@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -384,6 +385,28 @@ func isDark(colour string) bool {
 	return ok && max(r, g, b) < 0x40
 }
 
+// silhouette finds a monochrome Fish drawn as art in the cells minX, minY to
+// maxX, maxY of rows, by the hole for its eye: there are no colours to read,
+// so no mood, mouth or tail either. Its box may sit anywhere the drawing fits
+// in it, since a rounded head need not reach its box's edge, but the head
+// flush with the edge is tried first. Gaps elsewhere in a silhouette can look
+// like an eye, so a way it faces counts only where its box holds the drawing.
+func silhouette(rows []string, art fish.Art, body tank.Body, minX, minY, maxX, maxY int) (sighting, bool) {
+	whole := maxY-minY+1 == body.Height && maxX-minX < body.Width
+	for _, left := range []bool{false, true} {
+		first, last, step := maxX-(body.Width-1), minX, 1 // head flush on the right first
+		if left {
+			first, last, step = minX, maxX-(body.Width-1), -1
+		}
+		for l := first; step*(last-l) >= 0; l += step {
+			if eyeHole(rows, art, l, minY, left, readingOf(rows)) {
+				return sighting{left: l, top: minY, facingLeft: left, intact: whole}, true
+			}
+		}
+	}
+	return sighting{top: minY}, true
+}
+
 // find is findSpecies for the harness's Fish's Species.
 func (h *harness) find(raw []string) (sighting, bool) { return findSpecies(raw, h.species) }
 
@@ -404,6 +427,9 @@ func findSpecies(raw []string, sp fish.Species) (sighting, bool) {
 		return sighting{}, false
 	}
 	s := sighting{top: minY}
+	if len(colours(raw, minX, minY, maxX, maxY)) == 0 {
+		return silhouette(rows, art, body, minX, minY, maxX, maxY)
+	}
 	var eye map[string]bool
 	for _, left := range []bool{false, true} {
 		// The head's edge is always drawn; the tail's tip may not be.
@@ -413,13 +439,9 @@ func findSpecies(raw []string, sp fish.Species) (sighting, bool) {
 		}
 		x0, y0, x1, y1 := eyeArea(art, body, left)
 		eye = colours(raw, s.left+x0, s.top+y0, s.left+x1, s.top+y1)
-		mono := len(colours(raw, minX, minY, maxX, maxY)) == 0 && eyeHole(rows, art, s.left, s.top, left, inFine)
-		if hasColour(eye, art.Eye.White) || hasColour(eye, art.Eye.Lid) || mono {
+		if hasColour(eye, art.Eye.White) || hasColour(eye, art.Eye.Lid) {
 			s.facingLeft = left
 			s.intact = maxY-minY+1 == body.Height && minX >= s.left && maxX < s.left+body.Width
-			if mono {
-				return s, true // a silhouette: no mood, mouth or tail to read
-			}
 			break
 		}
 	}
@@ -485,6 +507,17 @@ func filled(rows []string, x, y int, d pixelReading) bool {
 	return d.mask(row[x/2])&(1<<(y%d.down*2+x%2)) != 0
 }
 
+// readingOf is how to read the Fish's pixels in rows: as sextants if any of
+// its cells is one, else as quadrants.
+func readingOf(rows []string) pixelReading {
+	for _, c := range fishCells(rows) {
+		if isSextant(cells(rows[c[1]])[c[0]]) {
+			return inFine
+		}
+	}
+	return inCoarse
+}
+
 // quadrantMask is which of a cell's 2×2 pixels the character c fills, as
 // quadrantGlyphs numbers them, or 0 if c is not a quadrant.
 func quadrantMask(c string) int {
@@ -503,7 +536,7 @@ func eyeHole(rows []string, art fish.Art, left, top int, facingLeft bool, d pixe
 	if facingLeft {
 		ex = art.W - ex
 	}
-	x, y := 2*left+int(2*ex-0.5), d.down*top+int(float64(d.down)/2*art.Eye.Y-0.5)
+	x, y := 2*left+int(math.Round(2*ex-0.5)), d.down*top+int(math.Round(float64(d.down)/2*art.Eye.Y-0.5))
 	if filled(rows, x, y, d) {
 		return false
 	}

@@ -19,15 +19,17 @@ const (
 )
 
 // details is what each Detail is: its name, as it is remembered, how many
-// columns and rows of pixels it splits a cell into, and the character for a
-// cell with the pixels in a mask filled.
+// columns and rows of pixels it splits a cell into, the character for a
+// cell with the pixels in a mask filled, and how thick the ring round a
+// monochrome Fish's eye is.
 var details = [...]struct {
 	name       string
 	cols, rows int
 	glyph      func(mask int) rune
+	eyeRing    float64
 }{
-	Fine:   {"fine", 2, 3, sextant},
-	Coarse: {"coarse", 2, 2, func(mask int) rune { return quadrants[mask] }},
+	Fine:   {"fine", 2, 3, sextant, EyeRing},
+	Coarse: {"coarse", 2, 2, func(mask int) rune { return quadrants[mask] }, CoarseEyeRing},
 }
 
 func (d Detail) pixels() (cols, rows int) { return details[d].cols, details[d].rows }

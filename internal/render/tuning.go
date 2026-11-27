@@ -29,10 +29,14 @@ const KelpLean = 1.4
 // blade leans over.
 const GrassBend = 0.35
 
-// EyeRing is how thick, in cells, the ring of body round a monochrome
-// Fish's eye is: just over a pixel either way, so the eye is always a hole
-// closed all round.
-const EyeRing = 0.7
+// EyeRing and CoarseEyeRing are how thick, in cells, the ring of body round
+// a monochrome Fish's eye is in Fine and Coarse Detail: just over a pixel
+// either way, so the eye is always a hole closed all round. Coarse pixels
+// are a half-row tall, so its ring is thicker.
+const (
+	EyeRing       = 0.7
+	CoarseEyeRing = 1.1
+)
 
 // The water's surface is ripples drifting one way over a swell drifting the
 // other. Lengths are in radians a column, speeds in radians a second.

@@ -17,7 +17,7 @@ The Fish swimming out of the Tank after the user confirms a Release, saying bye,
 _Avoid_: Goodbye, exit, outro, departure animation
 
 **Species**:
-What kind of fish the Fish is, such as a clownfish or a goldfish. A Fish has one Species for life, and its Species decides its colours.
+What kind of sea creature the Fish is, such as a clownfish, a seahorse or a jellyfish. Whatever its Species, the pet is still called the Fish. A Fish has one Species for life, and its Species decides how it looks; it never changes how the Fish swims, eats or gets hungry.
 _Avoid_: Breed, type, skin, colour
 
 **Tank**:

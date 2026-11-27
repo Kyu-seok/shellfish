@@ -26,7 +26,7 @@ func drawFish(g grid, look Look, f tank.Fish) {
 		// is near the edge.
 		e := art.Eye
 		layers = slices.Concat(art.Layers, []fish.Layer{
-			fish.Fill(on, fish.Circle(e.X, e.Y, e.R+EyeRing)),
+			fish.Fill(on, fish.Circle(e.X, e.Y, e.R+details[look.Detail].eyeRing)),
 			fish.Fill("", fish.Circle(e.X, e.Y, e.R)),
 		})
 	}

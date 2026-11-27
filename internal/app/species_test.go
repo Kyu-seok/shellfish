@@ -11,7 +11,7 @@ import (
 )
 
 // Every Species swims, eats and gets hungry the same way, and shows how it
-// is in the same way: these tests run each check on all ten.
+// is in the same way: these tests run each check on every one.
 
 // eachSpecies runs check as a subtest for every Species, side by side.
 func eachSpecies(t *testing.T, check func(t *testing.T, sp fish.Species)) {
@@ -194,27 +194,91 @@ func TestEverySpeciesReachesFoodOnEveryColumnOfTheFloor(t *testing.T) {
 }
 
 // In monochrome every Species is a plain silhouette with its eye a hole
-// in it, closed all round, facing either way.
+// in it, closed all round, facing either way, in either Detail.
 func TestEverySpeciesHasAHoleForItsEyeInMonochrome(t *testing.T) {
 	t.Parallel()
 	eachSpecies(t, func(t *testing.T, sp fish.Species) {
-		h := newHarness(t, as(sp), named("Bubbles"), monochrome())
-		h.resize(80, 24)
-		turned := map[bool]bool{}
-		for i := range int(30 * time.Second / app.FrameInterval) {
-			h.advance(app.FrameInterval)
-			rows := h.view()
-			s, ok := h.find(h.rawView())
-			if !ok || !s.intact {
-				t.Fatalf("frame %d: no whole Fish found in monochrome:\n%s", i, strings.Join(rows, "\n"))
+		for _, detail := range []struct {
+			name string
+			read pixelReading
+		}{{"Fine", inFine}, {"Coarse", inCoarse}} {
+			h := newHarness(t, as(sp), named("Bubbles"), monochrome())
+			h.resize(80, 24)
+			if detail.name == "Coarse" {
+				h.press("d")
 			}
-			if !eyeHole(rows, sp.Art(), s.left, s.top, s.facingLeft, inFine) {
-				t.Fatalf("frame %d: the Fish's eye is not a hole in its silhouette:\n%s", i, strings.Join(rows, "\n"))
+			turned := map[bool]bool{}
+			for i := range int(30 * time.Second / app.FrameInterval) {
+				h.advance(app.FrameInterval)
+				rows := h.view()
+				s, ok := h.find(h.rawView())
+				if !ok || !s.intact {
+					t.Fatalf("%s frame %d: no whole Fish found in monochrome:\n%s", detail.name, i, strings.Join(rows, "\n"))
+				}
+				if !eyeHole(rows, sp.Art(), s.left, s.top, s.facingLeft, detail.read) {
+					t.Fatalf("%s frame %d: the Fish's eye is not a hole in its silhouette:\n%s", detail.name, i, strings.Join(rows, "\n"))
+				}
+				turned[s.facingLeft] = true
 			}
-			turned[s.facingLeft] = true
+			if len(turned) < 2 {
+				t.Errorf("%s: the Fish never turned in 30 seconds, so only one way was checked", detail.name)
+			}
 		}
-		if len(turned) < 2 {
-			t.Error("the Fish never turned in 30 seconds, so only one way was checked")
+	})
+}
+
+// Every Species fits the smallest Tank with room to swim up and down in it:
+// at most 6 rows tall and 19 columns wide.
+func TestEverySpeciesFitsTheSmallestTankWithRoomToSwim(t *testing.T) {
+	t.Parallel()
+	eachSpecies(t, func(t *testing.T, sp fish.Species) {
+		h := newHarness(t, as(sp), named("Bubbles"))
+		h.resize(app.MinTankWidth, app.MinTankHeight)
+		tops := map[int]bool{}
+		for i, s := range h.watch(2 * time.Minute) {
+			x0, y0, x1, y1, _ := fishBounds(h.view())
+			if w, ht := x1-x0+1, y1-y0+1; w > 19 || ht > 6 {
+				t.Fatalf("frame %d: the Fish is %d×%d cells, more than 19×6:\n%s", i, w, ht, h.screen())
+			}
+			tops[s.top] = true
+		}
+		if len(tops) < 2 {
+			t.Errorf("in two minutes in the smallest Tank the Fish never swam up or down:\n%s", h.screen())
+		}
+	})
+}
+
+// Every Species has a part that sways as it swims, like a tail swishing or
+// tentacles trailing: its drawing changes even where its mouth is shut and
+// it doesn't move to another cell, in more ways than its eye's opening and
+// shutting alone could draw.
+func TestEverySpeciesSwaysAsItSwims(t *testing.T) {
+	t.Parallel()
+	eachSpecies(t, func(t *testing.T, sp fish.Species) {
+		h := newHarness(t, as(sp), named("Bubbles"))
+		h.resize(80, 24)
+		body := h.body()
+		looks := map[bool]map[string]bool{false: {}, true: {}}
+		for range int(10 * time.Second / app.FrameInterval) {
+			h.advance(app.FrameInterval)
+			s, ok := h.find(h.rawView())
+			if !ok || !s.intact || s.eating {
+				continue
+			}
+			rows := h.view()
+			var look strings.Builder
+			for y := s.top; y < s.top+body.Height; y++ {
+				row := cells(rows[y])
+				for x := s.left; x < s.left+body.Width; x++ {
+					look.WriteString(row[x])
+				}
+				look.WriteByte('\n')
+			}
+			looks[s.facingLeft][look.String()] = true
+		}
+		if max(len(looks[false]), len(looks[true])) < 4 {
+			t.Errorf("in 10 seconds the Fish was drawn only %d and %d ways facing right and left: nothing sways",
+				len(looks[false]), len(looks[true]))
 		}
 	})
 }
