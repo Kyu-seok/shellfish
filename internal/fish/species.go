@@ -401,7 +401,7 @@ func swordfish() Art {
 		Layers: []Layer{
 			TailFill(dk, Polygon(3.2, 4.4, 0.2, 0.6, 1.3, 4.4, 0.2, 8)),
 			Fill(dk, Polygon(6.4, 2.4, 8.2, 0, 9.8, 0.2, 10.4, 2.2)),
-			Fill(dk, Polygon(14, 3.3, 18, 3.7, 18, 4.1, 14, 4.5)),
+			Fill(dk, Polygon(14, 3.2, 18, 3.3, 18, 3.8, 14, 4.6)),
 			Fill(nv, body),
 			Fill(sv, Both(body, Ellipse(9.2, 6.1, 6.2, 1.7))),
 		},

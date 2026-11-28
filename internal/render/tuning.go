@@ -14,8 +14,9 @@ const HungerMeterCells = 10
 // the top row of water.
 const GreetingRow = tank.SurfaceRows
 
-// TailSwing is how far, in half-rows, the tip of the Fish's tail swings up
-// and down as it swishes.
+// TailSwing is how far the tip of the Fish's tail swings as it swishes: in
+// half-rows up and down for a tail behind it, or in cells side to side for
+// one that hangs below it, like tentacles.
 const TailSwing = 0.9
 
 // MouthRadius is how big the Fish's open mouth is, in cells.

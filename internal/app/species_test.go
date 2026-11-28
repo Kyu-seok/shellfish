@@ -233,6 +233,9 @@ func TestEverySpeciesFitsTheSmallestTankWithRoomToSwim(t *testing.T) {
 	t.Parallel()
 	eachSpecies(t, func(t *testing.T, sp fish.Species) {
 		h := newHarness(t, as(sp), named("Bubbles"))
+		if b := h.body(); b.Width > 19 || b.Height > 6 {
+			t.Fatalf("the Fish's box is %d×%d cells, more than 19×6", b.Width, b.Height)
+		}
 		h.resize(app.MinTankWidth, app.MinTankHeight)
 		tops := map[int]bool{}
 		for i, s := range h.watch(2 * time.Minute) {

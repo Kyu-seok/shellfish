@@ -467,7 +467,11 @@ func findSpecies(raw []string, sp fish.Species) (sighting, bool) {
 	if st := styleIn(raw[s.top+body.MouthRow], mouth); isDark(st.fg) && (st.bg == "" || isDark(st.bg)) {
 		s.eating = true
 	}
-	// The tail is behind where it joins the body.
+	// The tail is behind where it joins the body. A tail that hangs below
+	// it sways side to side instead, which tailLift doesn't measure.
+	if art.Hangs {
+		return s, true
+	}
 	tailX0, tailX1 := 0, int(art.TailRoot)-1
 	if s.facingLeft {
 		tailX0, tailX1 = body.Width-1-tailX1, body.Width-1

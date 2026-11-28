@@ -63,7 +63,7 @@ func main() {
 		filepath.Join(os.Getenv("HOME"), "Library/Fonts/HackNerdFontMono-Regular.ttf"),
 		"/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
 	}, ","), "comma-separated font files, tried in order for each character")
-	review := flag.String("review", "", "comma-separated Species names: instead of the README's pictures, write review.png, each Species in Fine, Coarse and monochrome, to check before it ships")
+	review := flag.String("review", "", "comma-separated Species names: instead of the README's pictures, write review.png, each Species in Fine and Coarse, in colour and monochrome, to check before it ships")
 	flag.Parse()
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	if err := run(*out, strings.Split(*fonts, ","), *review); err != nil {
@@ -654,15 +654,15 @@ func (p *painter) species(path string) error {
 	return writePNG(path, p.draw(stack(tiles, 3)))
 }
 
-// review shows each of sps in Fine, Coarse and monochrome, in a row of
-// small Tanks: what a new Species must read clearly in before it ships.
+// review shows each of sps in Fine, Coarse and monochrome in both, in a row
+// of small Tanks: what a new Species must read clearly in before it ships.
 func (p *painter) review(path string, sps []fish.Species) error {
 	var tiles []grid
 	for _, sp := range sps {
 		for _, look := range []struct {
 			name         string
 			coarse, mono bool
-		}{{"Fine", false, false}, {"Coarse", true, false}, {"monochrome", false, true}} {
+		}{{"Fine", false, false}, {"Coarse", true, false}, {"Fine mono", false, true}, {"Coarse mono", true, true}} {
 			s, err := newFishIn(sp, 0, 5, tileW, tileH, look.mono)
 			if err != nil {
 				return err
@@ -677,7 +677,7 @@ func (p *painter) review(path string, sps []fish.Species) error {
 			tiles = append(tiles, append(g, p.label(sp.Title()+", "+look.name, tileW)...))
 		}
 	}
-	return writePNG(path, p.draw(stack(tiles, 3)))
+	return writePNG(path, p.draw(stack(tiles, 4)))
 }
 
 // moods shows one Fish Content, Hungry and Starving.
