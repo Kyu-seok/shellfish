@@ -51,9 +51,9 @@ The Fish shows how it feels: Content, Hungry or Starving. A hungry Fish dashes f
 
 ![One clownfish Content, Hungry and Starving: its eyelids droop as it gets hungrier, and a Starving Fish sheds a tear](https://raw.githubusercontent.com/Kyu-seok/shellfish/main/docs/moods.png)
 
-There are ten Species to choose from. Here are six:
+There are fifteen Species to choose from. Here are six:
 
-![Six Species: clownfish, goldfish, pufferfish, blue tang, betta and koi](https://raw.githubusercontent.com/Kyu-seok/shellfish/main/docs/species.png)
+![Six Species: clownfish, goldfish, pufferfish, jellyfish, seahorse and koi](https://raw.githubusercontent.com/Kyu-seok/shellfish/main/docs/species.png)
 
 The Tank needs a window of at least 30×10 and a terminal with 256 colours; with fewer, or with `NO_COLOR` set, the Fish is drawn as a silhouette. In tmux, turn on `set -g mouse on` for the mouse.
 

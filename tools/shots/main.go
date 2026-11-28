@@ -640,7 +640,7 @@ func (p *painter) hero(path string) error {
 // species shows six of the Species, each in its own small Tank.
 func (p *painter) species(path string) error {
 	var tiles []grid
-	for _, sp := range []fish.Species{fish.Clownfish, fish.Goldfish, fish.Pufferfish, fish.BlueTang, fish.Betta, fish.Koi} {
+	for _, sp := range []fish.Species{fish.Clownfish, fish.Goldfish, fish.Pufferfish, fish.Jellyfish, fish.Seahorse, fish.Koi} {
 		s, err := newFish(sp, 0, 5, tileW, tileH)
 		if err != nil {
 			return err

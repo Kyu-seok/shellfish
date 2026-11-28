@@ -51,10 +51,11 @@ func TestThePickerBrowsesTheSpeciesWithTheArrowKeys(t *testing.T) {
 	h := newHarness(t)
 	h.resize(60, 16)
 
-	// → steps through all ten Species in order, round to the first again,
+	// → steps through every Species in order, round to the first again,
 	// and ← goes back round to the last.
 	names := []string{"Clownfish", "Goldfish", "Pufferfish", "Blue tang", "Betta",
-		"Angelfish", "Koi", "Guppy", "Neon tetra", "Anglerfish"}
+		"Angelfish", "Koi", "Guppy", "Neon tetra", "Anglerfish",
+		"Jellyfish", "Seahorse", "Shark", "Lionfish", "Swordfish"}
 	type step struct {
 		key  string
 		want int // index into names
