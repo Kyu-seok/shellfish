@@ -32,7 +32,8 @@ func TestEverySpeciesEyeShowsItsMoodAndBlinks(t *testing.T) {
 			h.advance(app.GreetingDuration) // the greeting may cover the Fish
 
 			blinks := 0
-			for i, s := range h.watch(8 * time.Second) {
+			seen := h.watch(8 * time.Second)
+			for i, s := range seen {
 				switch {
 				case s.blinking:
 					blinks++
@@ -42,6 +43,12 @@ func TestEverySpeciesEyeShowsItsMoodAndBlinks(t *testing.T) {
 			}
 			if blinks == 0 {
 				t.Errorf("%s: the Fish never blinked in 8 seconds", mood)
+			}
+			// A blink is brief: an eye that looks shut most of the time shows
+			// no Mood at all.
+			if blinks*2 > len(seen) {
+				t.Errorf("%s: the eye looked shut in %d of %d frames, so its Mood can't be read:\n%s",
+					mood, blinks, len(seen), h.screen())
 			}
 		}
 	})

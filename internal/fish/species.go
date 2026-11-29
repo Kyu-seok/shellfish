@@ -186,7 +186,7 @@ func blueTang() Art {
 			Fill(nv, Both(body, Ellipse(6.3, 4.7, 2.4, 0.9))),
 			Fill(yl, Both(body, Ellipse(4.2, 4, 0.8, 0.5))),
 		},
-		Eye:    Eye{X: 15.2, Y: 3.3, R: 0.9, White: "#FFFFFF", Iris: nv, Lid: nv},
+		Eye:    Eye{X: 15.2, Y: 3.3, R: 0.9, White: "#FFFFFF", Iris: nv, Lid: "#1F3FB8"},
 		MouthX: 16.9, MouthY: 4.2,
 	}
 }
@@ -207,7 +207,7 @@ func betta() Art {
 			Fill(r, Ellipse(11, 4, 5.6, 2.2)),
 			Fill(rd, Ellipse(12.6, 5.2, 1, 0.5)),
 		},
-		Eye:    Eye{X: 14.8, Y: 3.4, R: 0.85, White: "#FFFFFF", Iris: ink, Lid: "#B01E4C"},
+		Eye:    Eye{X: 14.8, Y: 3.4, R: 1, White: "#FFFFFF", Iris: ink, Lid: "#B01E4C"},
 		MouthX: 16.4, MouthY: 4,
 	}
 }
