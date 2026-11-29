@@ -44,9 +44,9 @@ func TestEverySpeciesEyeShowsItsMoodAndBlinks(t *testing.T) {
 			if blinks == 0 {
 				t.Errorf("%s: the Fish never blinked in 8 seconds", mood)
 			}
-			// A blink is brief: an eye that looks shut most of the time shows
-			// no Mood at all.
-			if blinks*2 > len(seen) {
+			// A blink is brief, a few frames in a hundred: an eye that looks
+			// shut in more than a quarter of them hides its Mood.
+			if blinks*4 > len(seen) {
 				t.Errorf("%s: the eye looked shut in %d of %d frames, so its Mood can't be read:\n%s",
 					mood, blinks, len(seen), h.screen())
 			}

@@ -30,6 +30,12 @@ func drawFish(g grid, look Look, f tank.Fish) {
 			fish.Fill("", fish.Circle(e.X, e.Y, e.R)),
 		})
 	}
+	// Layers from faceFrom on are the eye and mouth, whose colours come
+	// first in a cell. A silhouette has none.
+	faceFrom := len(art.Layers)
+	if mono {
+		faceFrom = len(layers)
+	}
 	swish := TailSwing * math.Sin(math.Pi*f.Tail)
 	cols, rows := int(math.Ceil(art.W)), int(math.Ceil(art.H/2))
 	for r := range rows {
@@ -45,13 +51,13 @@ func drawFish(g grid, look Look, f tank.Fish) {
 						x = art.W - x
 					}
 					y := (float64(r) + (float64(j)+0.5)/float64(pixelRows)) * 2
-					col, layer := sample(layers, x, y, swish, art)
+					col, isFace := sample(layers, faceFrom, x, y, swish, art)
 					if mono && col != "" {
 						col = on
 					}
 					px[j*pixelCols+i] = col
 					counts[col]++
-					if !mono && layer >= len(art.Layers) {
+					if isFace {
 						face[col]++
 					}
 				}
@@ -106,10 +112,10 @@ func faceLayers(art fish.Art, f tank.Fish, mood fish.Mood) []fish.Layer {
 }
 
 // sample is the colour at x, y ("" for clear) of the Fish drawn as art, and
-// which of ls it comes from (-1 for none), with its tail swung by swish at
-// its tip: in half-rows up and down for a tail behind it, or in cells side
-// to side for one that hangs below it.
-func sample(ls []fish.Layer, x, y, swish float64, art fish.Art) (string, int) {
+// whether it is the eye's or mouth's: from one of ls from faceFrom on. Its
+// tail is swung by swish at its tip: in half-rows up and down for a tail
+// behind it, or in cells side to side for one that hangs below it.
+func sample(ls []fish.Layer, faceFrom int, x, y, swish float64, art fish.Art) (string, bool) {
 	root := art.TailRoot
 	for i := len(ls) - 1; i >= 0; i-- {
 		l := ls[i]
@@ -121,17 +127,17 @@ func sample(ls []fish.Layer, x, y, swish float64, art fish.Art) (string, int) {
 			sy = y + swish*(root-x)/root
 		}
 		if l.Shape(sx, sy) {
-			return l.Colour, i
+			return l.Colour, i >= faceFrom
 		}
 	}
-	return "", -1
+	return "", false
 }
 
 // twoColours fits a cell's pixels to the two colours a cell can show: the
 // two covering the most pixels, the rest taking whichever of them is nearer.
 // The eye and mouth come first, by the pixels face says they cover: an eye
-// is only about a cell wide, and where body won its cell, a Hungry eye showed
-// only its lid and a Content one no pupil, and no Mood could be read (#26).
+// is only about a cell wide, so it must win the cells it covers to show its
+// Mood, and the mouth must win its cell to show it open.
 // mask has a bit set for each pixel in fg. Clear pixels show the terminal's
 // background, so a cell with any has no bg.
 func twoColours(px []string, counts, face map[string]int) (fg, bg string, mask int) {
