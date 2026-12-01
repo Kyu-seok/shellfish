@@ -22,6 +22,8 @@ type Snapshot struct {
 	Bubbles       []Bubble
 	// Flourishes are the hearts and notes floating up from the Fish.
 	Flourishes []Flourish
+	// Chomp is the word showing where the Fish last ate, or nil.
+	Chomp *Chomp
 	// Shells are the columns of the shells resting on the sand.
 	Shells []int
 	// Clock is how many seconds the Tank has run, for Scenery that drifts.
@@ -138,7 +140,8 @@ type swimmer struct {
 	// where its mouth meets that Food.
 	chasing   bool
 	mouthOpen bool
-	// wiggle is how many seconds are left of the wiggle a Pat started.
+	// wiggle is how many seconds are left of the wiggle a Pat, or noticing
+	// Food, started.
 	wiggle float64
 	// leaving is how the Fish is swimming out of the Tank for good, or nil
 	// while it stays.
@@ -209,12 +212,12 @@ func (t *Tank) Reshape(b Body) {
 	t.fish.settle()
 }
 
-// Clear takes away all the Food, bubbles, hearts and notes, as for a new
+// Clear takes away all the Food, bubbles, hearts, notes and Chomps, as for a new
 // Fish, and leaves the Scenery as it is. A Fish that has left comes back,
 // in the middle of the Tank, as the new Fish.
 func (t *Tank) Clear() {
 	t.food = nil
-	t.decor.bubbles, t.decor.flourishes = nil, nil
+	t.decor.bubbles, t.decor.flourishes, t.decor.chomp = nil, nil, nil
 	if t.fish.leaving != nil {
 		t.fish.leaving = nil
 		t.centreFish()
@@ -391,7 +394,8 @@ func (t *Tank) settleFood(s float64) {
 // aiming for where the Food will be by the time the Fish gets there, as
 // eagerly as its Mood makes it. A Fish facing the wrong way slows, holds and
 // turns first, as it does when wandering; one already facing the Food holds
-// for a moment as it notices it. Either way it then darts at the Food.
+// for a moment as it notices it. Either way it then darts at the Food. On
+// first noticing Food, a Fish that isn't Starving wiggles with joy.
 func (t *Tank) chase(full bool) {
 	f := &t.fish
 	f.mouthOpen = false
@@ -405,6 +409,9 @@ func (t *Tank) chase(full bool) {
 	}
 	noticed := !f.chasing
 	f.chasing = true
+	if noticed && t.mood != fish.Starving {
+		f.wiggle = WiggleTime
+	}
 	e := energies[t.mood].eagerness
 	f.tx, f.ty, f.top, f.accel = tx, ty, t.chaseSpeed(), ChaseAccel*e
 	if !t.pathClear(f.x, f.y, tx, ty) {

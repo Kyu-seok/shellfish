@@ -165,7 +165,7 @@ const LowWater = 0.4
 // part of the Tank. It is scaled by VerticalScale like any vertical speed.
 const DroopSpeed = 8.0
 
-// Blinking, bubbles, hearts and notes.
+// Blinking, bubbles, hearts, notes and Chomps.
 const (
 	// BlinkMin and BlinkMax bound the time from one blink to the next, and
 	// BlinkTime is how long the eyes stay shut.
@@ -197,11 +197,18 @@ const (
 	// Content Fish shows now and then.
 	NoteMin = 6.0
 	NoteMax = 15.0
+
+	// ChompRise is how fast a Chomp drifts up, in rows per second. It lasts
+	// ChompLife, fading for the last ChompFade.
+	ChompRise = 0.8
+	ChompLife = 1.8
+	ChompFade = 0.6
 )
 
 // A Pat.
 const (
-	// WiggleTime is how long the Fish wiggles after a Pat.
+	// WiggleTime is how long the Fish wiggles after a Pat, or on first
+	// noticing Food.
 	WiggleTime = 0.6
 	// WiggleTailRate adds tail swishes per second while it wiggles, and
 	// WiggleBobRate adds bobs per second.

@@ -3,7 +3,6 @@ package app_test
 import (
 	"fmt"
 	"math"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -135,71 +134,6 @@ func TestTheFishBlinksEveryFewSeconds(t *testing.T) {
 				}
 			}
 		}
-	}
-}
-
-// faintHeart matches a heart drawn faint, as it fades away.
-var faintHeart = regexp.MustCompile(`\x1b\[([0-9]+;)*2(;[0-9]+)*m[^\x1b]*` + heart)
-
-// heartRow is the row of the first heart in the water, or -1.
-func heartRow(rows []string) int {
-	for y, row := range rows[:floorRow(rows)] {
-		if strings.Contains(row, heart) {
-			return y
-		}
-	}
-	return -1
-}
-
-func TestAHeartFloatsUpAfterTheFishEats(t *testing.T) {
-	t.Parallel()
-	h := hungerAfter(t, 12*time.Hour) // Hungry, and still Hungry after a pellet
-	fish, ok := findFish(h.rawView())
-	if !ok {
-		t.Fatalf("no Fish in the Tank:\n%s", h.screen())
-	}
-	// Mid-water, across the Tank from the Fish, so there is room above.
-	col := 5
-	if fish.left < 40 {
-		col = 74
-	}
-	h.click(col, 10)
-
-	_, frames := h.meal(30 * time.Second)
-	for i, frame := range frames[:len(frames)-1] {
-		if strings.Contains(frame, heart) {
-			t.Fatalf("a heart showed at frame %d, before the Fish ate:\n%s", i, frame)
-		}
-	}
-	first := -1
-	for range 5 {
-		if first = heartRow(h.view()); first >= 0 {
-			break
-		}
-		h.advance(app.FrameInterval)
-	}
-	if first < 0 {
-		t.Fatalf("no heart after the Fish ate:\n%s", h.screen())
-	}
-
-	highest, faded := first, false
-	for range int(3 * time.Second / app.FrameInterval) {
-		h.advance(app.FrameInterval)
-		if y := heartRow(h.view()); y >= 0 {
-			highest = min(highest, y)
-		}
-		for _, row := range h.rawView() {
-			faded = faded || faintHeart.MatchString(row)
-		}
-	}
-	if highest > first-2 {
-		t.Errorf("the heart started on row %d and rose no higher than row %d", first, highest)
-	}
-	if !faded {
-		t.Error("the heart never faded")
-	}
-	if heartRow(h.view()) >= 0 {
-		t.Errorf("the heart is still there 3 seconds after the meal:\n%s", h.screen())
 	}
 }
 

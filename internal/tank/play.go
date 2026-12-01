@@ -30,7 +30,7 @@ func (t *Tank) Pat() {
 	}
 }
 
-// wiggle advances a Pat's wiggle by s seconds: the tail swishes and the
+// wiggle advances a wiggle by s seconds: the tail swishes and the
 // body bobs faster while it lasts.
 func (t *Tank) wiggle(s float64) {
 	f := &t.fish

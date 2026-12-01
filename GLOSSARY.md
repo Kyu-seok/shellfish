@@ -32,6 +32,10 @@ _Avoid_: Treat, snack
 One type of Food, such as a pellet, flake or worm. Each kind lowers Hunger by a different amount when eaten.
 _Avoid_: Food type, flavor, item
 
+**Chomp**:
+A short word that pops up at the Fish's mouth when it eats a piece of Food, then drifts up and fades. The word fits the Mood the Fish was in as it ate: "nom" when Content, "nom nom" when Hungry, "CHOMP!" when Starving.
+_Avoid_: Speech, saying, caption, sound effect
+
 **Hand**:
 The user's pointer while it is over the Tank, like a hand held to the glass.
 _Avoid_: Cursor, pointer, mouse
@@ -65,5 +69,5 @@ How finely the Fish is drawn: Fine or Coarse. The Fish takes up the same space i
 _Avoid_: Size, resolution, blocks, mode, style
 
 **Scenery**:
-The fixed, non-living things that make up the Tank: seaweed, the sandy floor, shells and the water's surface. Bubbles, hearts and notes come and go, so they are not Scenery.
+The fixed, non-living things that make up the Tank: seaweed, the sandy floor, shells and the water's surface. Bubbles, hearts, notes and Chomps come and go, so they are not Scenery.
 _Avoid_: Decor, decorations, props, objects

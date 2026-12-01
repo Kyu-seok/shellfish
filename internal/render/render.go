@@ -5,6 +5,7 @@ package render
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -22,6 +23,14 @@ var flourishGlyphs = map[tank.FlourishKind]rune{
 	tank.Note:  '♪',
 }
 
+// chompWords is the word a Chomp shows, for the Mood the Fish was in as it
+// ate.
+var chompWords = map[fish.Mood]string{
+	fish.Content:  "nom",
+	fish.Hungry:   "nom nom",
+	fish.Starving: "CHOMP!",
+}
+
 // Look is how the Fish looks right now.
 type Look struct {
 	// Art is how the Fish is drawn.
@@ -36,8 +45,8 @@ type Look struct {
 }
 
 // drawTank draws the Tank on a grid of s.Width by s.Height cells: the
-// surface, the sandy floor, bubbles, hearts and notes, shells, seaweed, Food
-// and the Fish, each in front of the ones before it.
+// surface, the sandy floor, bubbles, hearts and notes, shells, seaweed, Food,
+// the Fish and the Chomp, each in front of the ones before it.
 func drawTank(s tank.Snapshot, look Look) grid {
 	g := newGrid(max(s.Width, 0), max(s.Height, 0))
 	floor := s.Height - 1
@@ -66,7 +75,27 @@ func drawTank(s tank.Snapshot, look Look) grid {
 		g.setColoured(fd.Col, fd.Row, fd.Kind.Glyph(), in, fd.Kind.Colour(), mono)
 	}
 	drawFish(g, look, s.Fish)
+	if s.Chomp != nil {
+		// In front of the Fish, which may bob or swim up into it, so the
+		// word stays whole.
+		drawChomp(g, *s.Chomp, s.Width)
+	}
 	return g
+}
+
+// drawChomp draws c's word centred on its cell, slid away from the walls so
+// the whole word stays in a Tank width cells across.
+func drawChomp(g grid, c tank.Chomp, width int) {
+	word := chompWords[c.Mood]
+	in := plainInk
+	if c.Fading {
+		in = faintInk
+	}
+	n := utf8.RuneCountInString(word)
+	x := max(min(c.Col-n/2, width-n), 0)
+	for i, r := range []rune(word) {
+		g.set(x+i, c.Row, r, in)
+	}
 }
 
 func runeWidth(c rune) int { return max(ansi.StringWidth(string(c)), 1) }

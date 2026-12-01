@@ -31,6 +31,23 @@ type Flourish struct {
 	Fading bool
 }
 
+// Chomp is the word that pops up at the Fish's mouth when it eats a piece
+// of Food, then drifts up and fades. Its word fits Mood, the Mood the Fish
+// was in as it ate.
+type Chomp struct {
+	// Col and Row are the cell where the middle of the word is.
+	Col, Row int
+	Mood     fish.Mood
+	// Fading is set near the end of its life.
+	Fading bool
+}
+
+type chomp struct {
+	x, y float64
+	mood fish.Mood
+	age  float64
+}
+
 type bubble struct {
 	x, y, from float64 // from is the row it started rising at
 }
@@ -42,7 +59,7 @@ type flourish struct {
 }
 
 // decor is everything in the Tank that is only for show: blinking, bubbles,
-// hearts and notes. It has its own random source, so it never changes how
+// hearts, notes and Chomps. It has its own random source, so it never changes how
 // the Fish swims.
 type decor struct {
 	rand       *rand.Rand
@@ -54,6 +71,7 @@ type decor struct {
 	patHeartIn float64 // seconds until a Pat can send up another heart
 	bubbles    []bubble
 	flourishes []flourish
+	chomp      *chomp // the one Chomp showing, or nil
 }
 
 func newDecor(r *rand.Rand) decor {
@@ -87,6 +105,12 @@ func (t *Tank) decorate(s float64, mood fish.Mood) {
 		d.flourishes[i].age += s
 	}
 	d.flourishes = slices.DeleteFunc(d.flourishes, func(fl flourish) bool { return fl.age >= FlourishLife })
+	if c := d.chomp; c != nil {
+		c.y = max(c.y-ChompRise*s, SurfaceRows)
+		if c.age += s; c.age >= ChompLife {
+			d.chomp = nil
+		}
+	}
 
 	if d.ambientIn -= s; d.ambientIn <= 0 {
 		d.ambientIn = d.between(AmbientMin, AmbientMax)
@@ -129,12 +153,13 @@ func (t *Tank) flourish(col, row float64, kind FlourishKind) {
 	t.decor.flourishes = append(t.decor.flourishes, flourish{x: col, y: row, kind: kind})
 }
 
-// ate celebrates a meal at col, row: a heart floats up from where the Fish
-// ate, starting clear of its drawing, and it opens its eyes wide rather than
-// blink.
+// ate celebrates a meal at col, row: a Chomp pops up where the Fish ate,
+// starting clear of its drawing and taking the place of any Chomp still
+// showing, and it opens its eyes wide rather than blink.
 func (t *Tank) ate(m Meal) {
 	t.decor.blinking = 0
-	t.flourish(float64(m.Col), min(float64(m.Row-1), t.fishRow()-1), Heart)
+	row := max(min(float64(m.Row-1), t.fishRow()-1), SurfaceRows)
+	t.decor.chomp = &chomp{x: float64(m.Col), y: row, mood: t.mood}
 }
 
 // fishRow is the row the top of the Fish is drawn at, bob included.
@@ -148,6 +173,9 @@ func (t *Tank) trimDecor() {
 	outside := func(x, y float64) bool { return x >= float64(t.width) || y > float64(t.waterRows()-1) }
 	d.bubbles = slices.DeleteFunc(d.bubbles, func(b bubble) bool { return outside(b.x, b.y) })
 	d.flourishes = slices.DeleteFunc(d.flourishes, func(fl flourish) bool { return outside(fl.x, fl.y) })
+	if c := d.chomp; c != nil && outside(c.x, c.y) {
+		d.chomp = nil
+	}
 }
 
 // snapshotDecor adds the decorations to snap.
@@ -171,5 +199,13 @@ func (t *Tank) snapshotDecor(snap *Snapshot) {
 			Kind:   fl.kind,
 			Fading: fl.age >= FlourishLife-FlourishFade,
 		})
+	}
+	if c := d.chomp; c != nil {
+		snap.Chomp = &Chomp{
+			Col:    int(c.x),
+			Row:    int(math.Round(c.y)),
+			Mood:   c.mood,
+			Fading: c.age >= ChompLife-ChompFade,
+		}
 	}
 }

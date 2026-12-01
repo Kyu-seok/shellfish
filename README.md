@@ -2,7 +2,7 @@
 
 A virtual pet Fish that lives in your terminal. You name it, feed it and keep it company, and it carries on living while the app is closed: it gets hungry in real time, but it never dies.
 
-![A clownfish in its Tank darts over to a pellet, eats it and sends up a heart, then wiggles when patted](https://raw.githubusercontent.com/Kyu-seok/shellfish/main/docs/hero.gif)
+![A clownfish in its Tank wiggles at a pellet, darts over and eats it with a "nom nom", then wiggles when patted](https://raw.githubusercontent.com/Kyu-seok/shellfish/main/docs/hero.gif)
 
 ## Install
 

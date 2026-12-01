@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -862,6 +863,24 @@ func (h *harness) reopen(d time.Duration) *harness {
 func (h *harness) count(glyph string) int {
 	rows := h.view()
 	return strings.Count(strings.Join(rows[:floorRow(rows)], "\n"), glyph)
+}
+
+// chompWords matches the word a Chomp shows, in any Mood.
+var chompWords = regexp.MustCompile(`CHOMP!|nom(?: nom)?`)
+
+// faintChomp matches a Chomp drawn faint, as it fades away.
+var faintChomp = regexp.MustCompile(`\x1b\[([0-9]+;)*2(;[0-9]+)*m[^\x1b]*(CHOMP!|nom)`)
+
+// chomps are the Chomps in the water: each one's word and the cell its word
+// starts at.
+func chomps(rows []string) (words []string, at []cell) {
+	for y, row := range rows[:floorRow(rows)] {
+		for _, loc := range chompWords.FindAllStringIndex(row, -1) {
+			words = append(words, row[loc[0]:loc[1]])
+			at = append(at, cell{ansi.StringWidth(row[:loc[0]]), y})
+		}
+	}
+	return words, at
 }
 
 // meal advances up to limit, a frame at a time, until the Fish eats: until
