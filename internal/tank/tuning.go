@@ -145,15 +145,18 @@ type energy struct {
 	// low keeps its wandering in the lower part of the Tank: the bottom
 	// LowWater of the rows it can swim in.
 	low bool
+	// wigglesAtFood is set if it wiggles with joy on first noticing Food.
+	wigglesAtFood bool
 }
 
 // energies is how lively the Fish is in each Mood: brisk when Content,
 // slower when Hungry, and barely moving, low in the Tank, when Starving.
+// Only a Starving Fish is too weak to wiggle at Food.
 // Going for Food is the other way round: a Content Fish drifts over lazily
 // and a Starving one dashes, its hunger stronger than its weariness.
 var energies = map[fish.Mood]energy{
-	fish.Content:  {speed: 1, eagerness: 0.6, notice: 0.5, dartChance: DartChance, pause: 1},
-	fish.Hungry:   {speed: 0.5, eagerness: 1, notice: 0.35, dartChance: DartChance / 4, pause: 2},
+	fish.Content:  {speed: 1, eagerness: 0.6, notice: 0.5, dartChance: DartChance, pause: 1, wigglesAtFood: true},
+	fish.Hungry:   {speed: 0.5, eagerness: 1, notice: 0.35, dartChance: DartChance / 4, pause: 2, wigglesAtFood: true},
 	fish.Starving: {speed: 0.25, eagerness: 1.4, notice: 0.2, dartChance: 0, pause: 3, low: true},
 }
 
@@ -205,7 +208,7 @@ const (
 	ChompFade = 0.6
 )
 
-// A Pat.
+// A wiggle, from a Pat or on first noticing Food, and a Pat's hearts.
 const (
 	// WiggleTime is how long the Fish wiggles after a Pat, or on first
 	// noticing Food.

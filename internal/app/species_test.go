@@ -58,15 +58,8 @@ func TestEverySpeciesOpensItsMouthAndEatsWithIt(t *testing.T) {
 	t.Parallel()
 	eachSpecies(t, func(t *testing.T, sp fish.Species) {
 		h := hungerAfter(t, 12*time.Hour, as(sp)) // Hungry
-		s, ok := h.find(h.rawView())
-		if !ok {
-			t.Fatalf("no Fish in the Tank:\n%s", h.screen())
-		}
 		// Food resting across the Tank from the Fish, so it must swim there.
-		col := 5
-		if s.left < 40 {
-			col = 74
-		}
+		col := h.across()
 		h.click(col, h.bottom())
 		row := -1
 		for y := range h.bottom() + 1 {
@@ -79,6 +72,7 @@ func TestEverySpeciesOpensItsMouthAndEatsWithIt(t *testing.T) {
 		}
 
 		before := readSave(t, h.dataDir).Hunger
+		var s sighting
 		var open []bool // whether its mouth was open, each frame
 		for len(open) < int(30*time.Second/app.FrameInterval) && readSave(t, h.dataDir).Hunger >= before {
 			h.advance(app.FrameInterval)

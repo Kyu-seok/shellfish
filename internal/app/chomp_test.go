@@ -7,39 +7,12 @@ import (
 	"github.com/Kyu-seok/shellfish/internal/app"
 )
 
-// feedAcross drops a piece of the selected Food mid-water, across the Tank
-// from the Fish, so there is room above where it eats.
-func feedAcross(h *harness) {
-	h.t.Helper()
-	s, ok := findFish(h.rawView())
-	if !ok {
-		h.t.Fatalf("no Fish in the Tank:\n%s", h.screen())
-	}
-	col := 5
-	if s.left < 40 {
-		col = 74
-	}
-	h.click(col, 10)
-}
-
-// firstChomp advances a frame at a time, up to 5 frames, until a Chomp
-// shows, and fails the test if none does.
-func firstChomp(h *harness) (word string, at cell) {
-	h.t.Helper()
-	for range 5 {
-		if words, cells := chomps(h.view()); len(words) > 0 {
-			return words[0], cells[0]
-		}
-		h.advance(app.FrameInterval)
-	}
-	h.t.Fatalf("no Chomp after the Fish ate:\n%s", h.screen())
-	return "", cell{}
-}
-
+// A Chomp rises ChompRise × ChompLife, about 1.4 rows, before it is gone, so
+// these tests ask it to rise one row, where a meal's heart rose two.
 func TestAChompPopsUpInPlaceOfAHeartWhenTheFishEats(t *testing.T) {
 	t.Parallel()
 	h := hungerAfter(t, 12*time.Hour) // Hungry, and still Hungry after a pellet
-	feedAcross(h)
+	h.click(h.across(), 10)           // mid-water, so there is room above
 
 	_, frames := h.meal(30 * time.Second)
 	for i, frame := range frames[:len(frames)-1] {
@@ -47,7 +20,7 @@ func TestAChompPopsUpInPlaceOfAHeartWhenTheFishEats(t *testing.T) {
 			t.Fatalf("a Chomp showed at frame %d, before the Fish ate:\n%s", i, frame)
 		}
 	}
-	word, first := firstChomp(h)
+	word, first := h.firstChomp()
 	if word != "nom nom" {
 		t.Errorf("a Hungry Fish's Chomp says %q, want %q", word, "nom nom")
 	}
@@ -96,9 +69,9 @@ func TestTheChompFitsTheMoodTheFishAteIn(t *testing.T) {
 			t.Parallel()
 			h := hungerAfter(t, tc.after)
 			h.press(tc.food)
-			feedAcross(h)
+			h.click(h.across(), 10)
 			h.meal(30 * time.Second)
-			if word, _ := firstChomp(h); word != tc.want {
+			if word, _ := h.firstChomp(); word != tc.want {
 				t.Errorf("the Chomp says %q, want %q:\n%s", word, tc.want, h.screen())
 			}
 			if got := h.fishMood(); got != tc.mood {
@@ -113,19 +86,12 @@ func TestTheChompFitsTheMoodTheFishAteIn(t *testing.T) {
 func TestOnlyOneChompShowsAtATime(t *testing.T) {
 	t.Parallel()
 	h := hungerAfter(t, 26*time.Hour) // Starving, so it eats one piece after another
-	s, ok := findFish(h.rawView())
-	if !ok {
-		t.Fatalf("no Fish in the Tank:\n%s", h.screen())
-	}
-	col := 5
-	if s.left < 40 {
-		col = 70
-	}
+	col := h.across()
 	for i := range 3 {
-		h.click(col+i, 10)
+		h.click(col-i, 10)
 	}
 	h.meal(30 * time.Second)
-	firstChomp(h)
+	h.firstChomp()
 	// The next piece is a cell away, so the Fish eats it while the first
 	// Chomp is still showing.
 	frames, ok := h.eats(time.Second)
@@ -150,7 +116,7 @@ func TestTheChompStaysInsideTheTankByTheWalls(t *testing.T) {
 		h := hungerAfter(t, 12*time.Hour)
 		h.click(col, h.bottom())
 		h.meal(40 * time.Second)
-		word, at := firstChomp(h)
+		word, at := h.firstChomp()
 		if word != "nom nom" || at.col < 0 || at.col+len(word) > 80 {
 			t.Errorf("Food eaten in column %d showed %q at column %d, want all of %q inside the Tank:\n%s",
 				col, word, at.col, "nom nom", h.screen())
@@ -158,51 +124,56 @@ func TestTheChompStaysInsideTheTankByTheWalls(t *testing.T) {
 	}
 }
 
-// tailsMatch advances a and b together for d, a frame at a time, and
-// reports whether their Fish's tails were drawn alike in every frame.
-func tailsMatch(t *testing.T, a, b *harness, d time.Duration) bool {
-	t.Helper()
-	for range int(d / app.FrameInterval) {
-		a.advance(app.FrameInterval)
-		b.advance(app.FrameInterval)
-		sa, okA := a.find(a.rawView())
-		sb, okB := b.find(b.rawView())
-		if !okA || !okB {
-			t.Fatalf("a Fish went missing:\n%s\n\n%s", a.screen(), b.screen())
-		}
-		if sa.tailLift != sb.tailLift {
-			return false
-		}
+// In a Tank so shallow that the Fish eats just under the surface, its Chomp
+// stays in the water, below the surface, for its whole life.
+func TestTheChompStaysBelowTheSurface(t *testing.T) {
+	t.Parallel()
+	h := hungerAfter(t, 12*time.Hour)
+	h.resize(80, app.MinTankHeight)
+	// Just under the surface, right above the Fish, so it rises to eat it.
+	h.click(h.eye().col, waterTop)
+	if got := h.count(pellet); got != 1 {
+		t.Fatalf("the Tank holds %d pellets, want 1:\n%s", got, h.screen())
 	}
-	return true
+	h.meal(40 * time.Second)
+	seen := false
+	for range int(2 * time.Second / app.FrameInterval) {
+		words, at := chomps(h.view())
+		for i, w := range words {
+			seen = true
+			if at[i].row < waterTop || w != "nom nom" {
+				t.Fatalf("the Chomp showed %q on row %d, want all of %q in the water, from row %d:\n%s",
+					w, at[i].row, "nom nom", waterTop, h.screen())
+			}
+		}
+		h.advance(app.FrameInterval)
+	}
+	if !seen {
+		t.Fatalf("no Chomp after the Fish ate:\n%s", h.screen())
+	}
 }
 
 // noticeTwins are twin Fish that are both given the same piece of Food. One
-// is Patted as the Food lands, so it wiggles; the other only has the Hand
-// moved to the same place, so the wiggle is the only thing that can make
-// them differ.
+// is Patted as the Food lands, so it wiggles; the other's Hand only moves to
+// the same place.
 func noticeTwins(t *testing.T, after time.Duration) (fed, patted *harness) {
 	t.Helper()
 	fed, patted = twins(t, after)
-	feedAcross(fed)
-	feedAcross(patted)
-	s, ok := patted.find(patted.rawView())
-	if !ok {
-		t.Fatalf("no Fish to pat:\n%s", patted.screen())
-	}
-	patted.patFish()
-	x0, y0, _, _ := eyeArea(patted.species.Art(), patted.body(), s.facingLeft)
-	fed.hover(s.left+x0, s.top+y0)
+	fed.click(fed.across(), 10)
+	patted.click(patted.across(), 10)
+	patOne(fed, patted)
 	return fed, patted
 }
 
 // On first noticing Food, a Fish that isn't Starving wiggles with joy, just
 // as a Pat makes it wiggle: its tail moves like its twin's that was Patted.
+// Without the wiggle on noticing, the twins' tails differ: the Starving twins
+// below show it.
 func TestTheFishWigglesWhenItNoticesFood(t *testing.T) {
 	t.Parallel()
 	for _, after := range []time.Duration{6 * time.Hour, 12 * time.Hour} { // Content and Hungry
 		fed, patted := noticeTwins(t, after)
-		if !tailsMatch(t, fed, patted, 600*time.Millisecond) {
+		if !tailsMatch(fed, patted, 600*time.Millisecond) {
 			t.Errorf("after %v, a Fish noticing Food swished its tail unlike its Patted twin: want it to wiggle too", after)
 		}
 	}
@@ -213,7 +184,50 @@ func TestTheFishWigglesWhenItNoticesFood(t *testing.T) {
 func TestAStarvingFishDoesNotWiggleWhenItNoticesFood(t *testing.T) {
 	t.Parallel()
 	fed, patted := noticeTwins(t, 26*time.Hour)
-	if tailsMatch(t, fed, patted, 600*time.Millisecond) {
+	if tailsMatch(fed, patted, 600*time.Millisecond) {
 		t.Error("a Starving Fish noticing Food swished its tail like its Patted twin: want no wiggle")
+	}
+}
+
+// Once going for Food, the Fish doesn't wiggle again as it moves on to the
+// next piece: its tail moves unlike its twin's that is Patted as it does.
+func TestTheFishWigglesOnlyOnFirstNoticingFood(t *testing.T) {
+	t.Parallel()
+	fed, patted := twins(t, 12*time.Hour)
+	for _, h := range []*harness{fed, patted} {
+		col := h.across()
+		h.click(col, 10)
+		h.click(col-3, 10)
+	}
+	before := readSave(t, fed.dataDir).Hunger
+	for range int(30 * time.Second / app.FrameInterval) {
+		fed.advance(app.FrameInterval)
+		patted.advance(app.FrameInterval)
+		if readSave(t, fed.dataDir).Hunger < before {
+			break
+		}
+	}
+	if got := fed.count(pellet); got != 1 {
+		t.Fatalf("after the first meal the Tank holds %d pellets, want 1:\n%s", got, fed.screen())
+	}
+	patOne(fed, patted)
+	if tailsMatch(fed, patted, 600*time.Millisecond) {
+		t.Error("moving on to the next pellet, the Fish swished its tail like its Patted twin: want no new wiggle")
+	}
+}
+
+// A resize while the Fish is going for Food doesn't make it notice the Food
+// afresh and wiggle again.
+func TestAResizeDoesNotMakeTheFishWiggleAgain(t *testing.T) {
+	t.Parallel()
+	fed, patted := twins(t, 12*time.Hour)
+	for _, h := range []*harness{fed, patted} {
+		h.click(h.across(), h.bottom())
+		h.advance(time.Second) // past the wiggle on noticing it
+		h.resize(80, 24)
+	}
+	patOne(fed, patted)
+	if tailsMatch(fed, patted, 600*time.Millisecond) {
+		t.Error("after a resize, the Fish going for Food swished its tail like its Patted twin: want no new wiggle")
 	}
 }

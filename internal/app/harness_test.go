@@ -701,16 +701,67 @@ func (h *harness) waitOffFish(col, row int, limit time.Duration) {
 	h.t.Fatalf("the Fish stayed on (%d, %d) for %v:\n%s", col, row, limit, h.screen())
 }
 
-// patFish clicks on the Fish's eye, which is always drawn, and fails the test
-// if there is no Fish to click on.
-func (h *harness) patFish() {
+// eye is a cell of the Fish's eye, which is always drawn. It fails the test
+// if there is no Fish.
+func (h *harness) eye() cell {
 	h.t.Helper()
 	s, ok := h.find(h.rawView())
 	if !ok {
-		h.t.Fatalf("no Fish to pat:\n%s", h.screen())
+		h.t.Fatalf("no Fish in the Tank:\n%s", h.screen())
 	}
 	x0, y0, _, _ := eyeArea(h.species.Art(), h.body(), s.facingLeft)
-	h.click(s.left+x0, s.top+y0)
+	return cell{s.left + x0, s.top + y0}
+}
+
+// patFish clicks on the Fish's eye, and fails the test if there is no Fish
+// to click on.
+func (h *harness) patFish() {
+	h.t.Helper()
+	e := h.eye()
+	h.click(e.col, e.row)
+}
+
+// patOne Pats patted's Fish and moves fed's Hand to the same cell, so that
+// the Pat's wiggle is the only thing the twins differ by.
+func patOne(fed, patted *harness) {
+	fed.t.Helper()
+	e := patted.eye()
+	patted.click(e.col, e.row)
+	fed.hover(e.col, e.row)
+}
+
+// tailsMatch advances a and b together for d, a frame at a time, and reports
+// whether their Fish's tails were drawn alike in every frame.
+func tailsMatch(a, b *harness, d time.Duration) bool {
+	a.t.Helper()
+	for range int(d / app.FrameInterval) {
+		a.advance(app.FrameInterval)
+		b.advance(app.FrameInterval)
+		sa, okA := a.find(a.rawView())
+		sb, okB := b.find(b.rawView())
+		if !okA || !okB {
+			a.t.Fatalf("a Fish went missing:\n%s\n\n%s", a.screen(), b.screen())
+		}
+		if sa.tailLift != sb.tailLift {
+			return false
+		}
+	}
+	return true
+}
+
+// across is a column across the Tank from the Fish, in an 80-column Tank, so
+// Food dropped there makes it swim over. It fails the test if there is no
+// Fish.
+func (h *harness) across() int {
+	h.t.Helper()
+	s, ok := h.find(h.rawView())
+	if !ok {
+		h.t.Fatalf("no Fish in the Tank:\n%s", h.screen())
+	}
+	if s.left < 40 {
+		return 74
+	}
+	return 5
 }
 
 // twins are two Tanks that start alike, with the same seed and Hunger, so
@@ -881,6 +932,21 @@ func chomps(rows []string) (words []string, at []cell) {
 		}
 	}
 	return words, at
+}
+
+// firstChomp advances a frame at a time, up to 5 frames, until a Chomp
+// shows, and returns its word and where it starts. It fails the test if
+// none does.
+func (h *harness) firstChomp() (word string, at cell) {
+	h.t.Helper()
+	for range 5 {
+		if words, cells := chomps(h.view()); len(words) > 0 {
+			return words[0], cells[0]
+		}
+		h.advance(app.FrameInterval)
+	}
+	h.t.Fatalf("no Chomp after the Fish ate:\n%s", h.screen())
+	return "", cell{}
 }
 
 // meal advances up to limit, a frame at a time, until the Fish eats: until

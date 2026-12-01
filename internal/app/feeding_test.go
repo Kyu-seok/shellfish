@@ -186,16 +186,7 @@ func TestEatingNeverTakesHungerBelowFull(t *testing.T) {
 func TestTheFishOpensItsMouthJustBeforeItEats(t *testing.T) {
 	t.Parallel()
 	h := hungerAfter(t, 12*time.Hour) // Hungry
-	fish, ok := findFish(h.rawView())
-	if !ok {
-		t.Fatalf("no Fish in the Tank:\n%s", h.screen())
-	}
-	// Drop the Food at the top, across the Tank from the Fish.
-	col := 5
-	if fish.left < 40 {
-		col = 74
-	}
-	h.click(col, 0)
+	h.click(h.across(), 0)            // at the top, across the Tank from the Fish
 
 	// Frame by frame until the saved Hunger drops: until the Fish eats.
 	before := readSave(t, h.dataDir).Hunger

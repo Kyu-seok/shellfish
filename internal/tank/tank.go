@@ -157,9 +157,10 @@ type departure struct {
 }
 
 // settle stops the Fish where it is, to hover before it picks somewhere new
-// to swim, as when the Tank around it changes.
+// to swim, as when the Tank around it changes. A Fish going for Food carries
+// on going for it, without noticing it afresh.
 func (f *swimmer) settle() {
-	f.mode, f.timer, f.chasing = hovering, 0, false
+	f.mode, f.timer = hovering, 0
 }
 
 // New fills a width×height Tank, the floor being its last row, with seaweed
@@ -217,6 +218,7 @@ func (t *Tank) Reshape(b Body) {
 // in the middle of the Tank, as the new Fish.
 func (t *Tank) Clear() {
 	t.food = nil
+	t.fish.chasing = false
 	t.decor.bubbles, t.decor.flourishes, t.decor.chomp = nil, nil, nil
 	if t.fish.leaving != nil {
 		t.fish.leaving = nil
@@ -239,7 +241,7 @@ func (t *Tank) centreFish() {
 func (t *Tank) Leave(d time.Duration) {
 	f := &t.fish
 	f.settle()
-	f.mouthOpen = false
+	f.chasing, f.mouthOpen = false, false
 	f.facingLeft = f.x+float64(t.body.Width)/2 < float64(t.width)/2
 	dist := float64(t.width) - f.x
 	if f.facingLeft {
@@ -409,7 +411,7 @@ func (t *Tank) chase(full bool) {
 	}
 	noticed := !f.chasing
 	f.chasing = true
-	if noticed && t.mood != fish.Starving {
+	if noticed && energies[t.mood].wigglesAtFood {
 		f.wiggle = WiggleTime
 	}
 	e := energies[t.mood].eagerness
